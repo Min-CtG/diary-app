@@ -5,13 +5,15 @@
 import { state } from './state.js';
 import { dom } from './dom.js';
 import { showToast } from './utils.js';
-import { checkPlacement, markCellsOccupied, freeCells, clearCellHighlights, buildLegoGrid } from './grid.js';
+import { checkPlacement, markCellsOccupied, freeCells, clearCellHighlights } from './grid.js';
+import { mountLedgerWidget } from './ledger.js';
+import { deleteLedgerWidget } from './api.js';
 
 
 /* ── Place Widget ────────────────────────────────────── */
 export function placeWidget(row, col, wCols, wRows, imageData) {
   let widgetId = `w_${state.widgetIdCounter++}`;
-  let type = 'gallery';
+  let type = state.placementType || 'gallery';
 
   if (state.movingWidget) {
     widgetId = state.movingWidget.id;
@@ -27,7 +29,7 @@ export function placeWidget(row, col, wCols, wRows, imageData) {
     col,
     cols: wCols,
     rows: wRows,
-    imageData,
+    imageData: type === 'gallery' ? imageData : null,
   };
   state.widgets.push(widgetData);
 
@@ -43,7 +45,9 @@ export function renderPlacedWidget(w) {
 
   const el = document.createElement('div');
   el.className = 'placed-widget';
+  if (w.type === 'ledger') el.classList.add('placed-widget-ledger');
   el.dataset.widgetId = w.id;
+  el.dataset.widgetType = w.type || 'gallery';
 
   const left = w.col * (cellSize + gap);
   const top = w.row * (cellSize + gap);
@@ -55,29 +59,36 @@ export function renderPlacedWidget(w) {
   el.style.width = width + 'px';
   el.style.height = height + 'px';
 
-  el.innerHTML = `
-    <img src="${w.imageData}" alt="Widget" />
-    <button class="widget-delete" title="Remove widget">✕</button>
-  `;
+  if (w.type === 'ledger') {
+    mountLedgerWidget(el, w);
+  } else {
+    el.innerHTML = `
+      <img src="${w.imageData}" alt="Widget" />
+      <button class="widget-delete" title="Remove widget">✕</button>
+    `;
+  }
 
-  el.querySelector('.widget-delete').addEventListener('click', (e) => {
+  el.querySelector('.widget-delete')?.addEventListener('click', (e) => {
     e.stopPropagation();
     removeWidget(w.id);
   });
 
-  // Long press to pickup and move
+  // Long press to pickup and move (skip when interacting with ledger inputs)
   let pressTimer;
   const cancelPress = () => clearTimeout(pressTimer);
-  
-  el.addEventListener('touchstart', (e) => {
+
+  const startPress = (e) => {
+    if (e.target.closest('input, button, .ledger-sheet')) return;
     pressTimer = setTimeout(() => pickupWidget(w), 500);
-  });
+  };
+
+  el.addEventListener('touchstart', startPress);
   el.addEventListener('touchend', cancelPress);
   el.addEventListener('touchmove', cancelPress);
 
   el.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
-    pressTimer = setTimeout(() => pickupWidget(w), 500);
+    startPress(e);
   });
   el.addEventListener('mouseup', cancelPress);
   el.addEventListener('mouseleave', cancelPress);
@@ -96,6 +107,7 @@ export function renderPlacedWidget(w) {
 
 /* ── Remove Widget ───────────────────────────────────── */
 export function removeWidget(widgetId) {
+  const removed = state.widgets.find((w) => w.id === widgetId);
   freeCells(widgetId);
 
   state.widgets = state.widgets.filter((w) => w.id !== widgetId);
@@ -106,6 +118,10 @@ export function removeWidget(widgetId) {
     el.style.opacity = '0';
     el.style.transform = 'scale(0.8)';
     setTimeout(() => el.remove(), 150);
+  }
+
+  if (removed?.type === 'ledger' && state.currentDiary?.id) {
+    deleteLedgerWidget(state.currentDiary.id, widgetId).catch(() => {});
   }
 
   showToast('Widget removed');
@@ -119,14 +135,21 @@ export function pickupWidget(w) {
   const el = dom.legoGrid.querySelector(`.placed-widget[data-widget-id="${w.id}"]`);
   if (el) el.remove();
 
-  state.movingWidget = w; // Store to restore if cancelled
+  state.movingWidget = w;
+  state.placementType = w.type || 'gallery';
   enterPlacementMode({ cols: w.cols, rows: w.rows }, w.imageData);
 }
 
 
 /* ── Restore Widget (from saved data) ────────────────── */
 export function restoreWidget(w) {
-  const widgetId = `w_${state.widgetIdCounter++}`;
+  const widgetId = w.id || `w_${state.widgetIdCounter++}`;
+  // Keep counter ahead of restored numeric suffixes
+  const match = String(widgetId).match(/w_(\d+)/);
+  if (match) {
+    state.widgetIdCounter = Math.max(state.widgetIdCounter, Number(match[1]) + 1);
+  }
+
   const widgetData = { ...w, id: widgetId };
 
   if (checkPlacement(w.row, w.col, w.cols, w.rows)) {
@@ -160,7 +183,8 @@ export function rerenderPlacedWidgets() {
 export function enterPlacementMode(size, imageData) {
   state.placementMode = true;
   state.placementSize = size;
-  state.placementImage = imageData;
+  state.placementImage = imageData || null;
+  if (!state.placementType) state.placementType = imageData ? 'gallery' : 'ledger';
   dom.placementOverlay.classList.remove('hidden');
   dom.fabAdd.style.display = 'none';
 }
@@ -169,6 +193,7 @@ export function exitPlacementMode() {
   state.placementMode = false;
   state.placementSize = null;
   state.placementImage = null;
+  state.placementType = 'gallery';
   state.movingWidget = null;
   dom.placementOverlay.classList.add('hidden');
   dom.fabAdd.style.display = '';
@@ -177,7 +202,6 @@ export function exitPlacementMode() {
 
 export function cancelPlacement() {
   if (state.movingWidget) {
-    // Restore the widget to its original location
     const w = state.movingWidget;
     markCellsOccupied(w.row, w.col, w.cols, w.rows, w.id);
     state.widgets.push(w);

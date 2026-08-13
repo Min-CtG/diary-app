@@ -13,13 +13,86 @@ export function openDrawer() {
   dom.drawerOverlay.classList.remove('hidden');
   requestAnimationFrame(() => dom.drawerOverlay.classList.add('active'));
 
-  // Activate Gallery tab by default
-  $$('.drawer-tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === 'gallery'));
+  // Activate Ledger tab by default (first tab) — user can switch to Gallery etc.
+  $$('.drawer-tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === 'ledger'));
   $$('.tab-content').forEach((c) => c.classList.add('hidden'));
-  $('#tab-gallery').classList.remove('hidden');
+  $('#tab-ledger').classList.remove('hidden');
 
   state.carouselIndex = 0;
+  state.ledgerCarouselIndex = 0;
   updateCarousel();
+  updateLedgerCarousel();
+}
+
+export function buildLedgerSizeCarousel() {
+  const viewport = $('#ledger-carousel-viewport');
+  if (!viewport) return;
+  viewport.innerHTML = '';
+
+  state.ledgerSizes.forEach((size) => {
+    const card = document.createElement('div');
+    card.className = 'size-card ledger-size-card';
+    card.innerHTML = `
+      <div class="ledger-size-preview" aria-hidden="true">
+        <div class="lsp-h lsp-date"></div>
+        <div class="lsp-h lsp-content"></div>
+        <div class="lsp-h lsp-cat"></div>
+        <div class="lsp-h lsp-price"></div>
+        <div class="lsp-lines"></div>
+        <div class="lsp-foot"><span>합</span><span>~~~원</span></div>
+      </div>
+      <div class="size-label">${size.label}</div>
+      <div class="size-dims">${size.subtitle}</div>
+    `;
+    viewport.appendChild(card);
+  });
+
+  const dots = $('#ledger-carousel-dots');
+  if (dots) {
+    dots.innerHTML = '';
+    state.ledgerSizes.forEach((_, i) => {
+      const dot = document.createElement('button');
+      dot.className = 'carousel-dot';
+      if (i === (state.ledgerCarouselIndex || 0)) dot.classList.add('active');
+      dot.addEventListener('click', () => {
+        state.ledgerCarouselIndex = i;
+        updateLedgerCarousel();
+      });
+      dots.appendChild(dot);
+    });
+  }
+  updateLedgerCarousel();
+}
+
+export function navigateLedgerCarousel(dir) {
+  const max = state.ledgerSizes.length - 1;
+  state.ledgerCarouselIndex = Math.max(0, Math.min(max, (state.ledgerCarouselIndex || 0) + dir));
+  updateLedgerCarousel();
+}
+
+function updateLedgerCarousel() {
+  const viewport = $('#ledger-carousel-viewport');
+  if (!viewport) return;
+  const idx = state.ledgerCarouselIndex || 0;
+  viewport.querySelectorAll('.size-card').forEach((card) => {
+    card.style.transform = `translateX(-${idx * 100}%)`;
+  });
+  const dots = $('#ledger-carousel-dots');
+  dots?.querySelectorAll('.carousel-dot').forEach((dot, i) => {
+    dot.classList.toggle('active', i === idx);
+  });
+}
+
+export function onChooseLedgerSize() {
+  const size = state.ledgerSizes[state.ledgerCarouselIndex || 0];
+  state.placementType = 'ledger';
+  state.placementSize = size;
+  state.placementImage = null;
+  closeDrawer();
+  setTimeout(() => {
+    enterPlacementMode(size, null);
+    showToast('가계부를 놓을 위치를 클릭하세요');
+  }, 250);
 }
 
 export function closeDrawer() {
@@ -106,6 +179,7 @@ function updateCarousel() {
 export function onChooseSize() {
   const size = state.widgetSizes[state.carouselIndex];
   state.placementSize = size;
+  state.placementType = 'gallery';
 
   closeDrawer();
 
@@ -137,6 +211,7 @@ export function onConfirmYes() {
   dom.confirmOverlay.classList.remove('active');
   setTimeout(() => dom.confirmOverlay.classList.add('hidden'), 150);
 
+  state.placementType = 'gallery';
   enterPlacementMode(state.placementSize, state.placementImage);
 }
 

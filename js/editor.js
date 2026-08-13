@@ -48,12 +48,12 @@ export function saveDiary() {
 
   state.currentDiary.widgets = state.widgets.map((w) => ({
     id: w.id,
-    type: w.type,
+    type: w.type || 'gallery',
     row: w.row,
     col: w.col,
     cols: w.cols,
     rows: w.rows,
-    imageData: w.imageData,
+    imageData: w.type === 'ledger' ? null : w.imageData,
   }));
 
   saveEntries();

@@ -6,11 +6,12 @@ import { state } from './state.js';
 import { dom, $, $$ } from './dom.js';
 import { renderCalendar } from './calendar.js';
 import { renderEntries, toggleSort, initContextMenu } from './entries.js';
-import { buildSizeCarousel, navigateCarousel, openDrawer, closeDrawer, onChooseSize, onImageSelected, onConfirmYes, onConfirmNo } from './drawer.js';
+import { buildSizeCarousel, navigateCarousel, openDrawer, closeDrawer, onChooseSize, onImageSelected, onConfirmYes, onConfirmNo, buildLedgerSizeCarousel, navigateLedgerCarousel, onChooseLedgerSize } from './drawer.js';
 import { openAddModal, closeAddModal, showModalStep, bindColorPicker, bindVisibilityOptions, createFile, createDiary } from './modals.js';
 import { backToMain, saveDiary, changeFontSize } from './editor.js';
 import { cancelPlacement, rerenderPlacedWidgets } from './widgets.js';
 import { updateGridDimensionsFromContainer, buildLegoGrid } from './grid.js';
+import { bindLedgerDetailEvents } from './ledgerDetail.js';
 
 
 /* ── Initialization ──────────────────────────────────── */
@@ -19,6 +20,8 @@ function init() {
   renderEntries();
   initContextMenu();
   buildSizeCarousel();
+  buildLedgerSizeCarousel();
+  bindLedgerDetailEvents();
   bindEvents();
 }
 
@@ -88,6 +91,14 @@ function bindEvents() {
 
   // Choose size
   dom.btnChooseSize.addEventListener('click', onChooseSize);
+
+  // Ledger size carousel
+  const ledgerPrev = $('#ledger-carousel-prev');
+  const ledgerNext = $('#ledger-carousel-next');
+  const btnChooseLedger = $('#btn-choose-ledger');
+  if (ledgerPrev) ledgerPrev.addEventListener('click', () => navigateLedgerCarousel(-1));
+  if (ledgerNext) ledgerNext.addEventListener('click', () => navigateLedgerCarousel(1));
+  if (btnChooseLedger) btnChooseLedger.addEventListener('click', onChooseLedgerSize);
 
   // File input change
   dom.fileInputHidden.addEventListener('change', onImageSelected);

@@ -19,9 +19,19 @@ export const state = {
   placementMode: false,
   placementSize: null,
   placementImage: null,
+  placementType: 'gallery', // 'gallery' | 'ledger'
+
+  // Ledger widget size options (wide enough for date column)
+  ledgerSizes: [
+    { label: '6×5', subtitle: '가계부 — Compact', cols: 6, rows: 5 },
+    { label: '7×5', subtitle: '가계부 — Medium', cols: 7, rows: 5 },
+    { label: '8×5', subtitle: '가계부 — Wide', cols: 8, rows: 5 },
+    { label: '8×6', subtitle: '가계부 — Large', cols: 8, rows: 6 },
+  ],
 
   // Carousel
   carouselIndex: 0,
+  ledgerCarouselIndex: 0,
   widgetSizes: [
     { label: '2×2', subtitle: 'Square — Small', cols: 2, rows: 2 },
     { label: '2×3', subtitle: 'Vertical — Small', cols: 2, rows: 3 },

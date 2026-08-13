@@ -2,7 +2,7 @@
    MEMENTO DIARY — LEGO Grid Engine
    ═══════════════════════════════════════════════════════════ */
 
-import { state } from './state.js';
+import { state, saveEntries } from './state.js';
 import { dom } from './dom.js';
 import { showToast } from './utils.js';
 // NOTE: Circular with widgets.js — safe because these are only called at runtime
@@ -162,7 +162,10 @@ function onCellHover(row, col) {
 }
 
 function onCellClick(row, col) {
-  if (!state.placementMode || !state.placementSize || !state.placementImage) return;
+  if (!state.placementMode || !state.placementSize) return;
+
+  const type = state.placementType || 'gallery';
+  if (type === 'gallery' && !state.placementImage && !state.movingWidget) return;
 
   const { cols: wCols, rows: wRows } = state.placementSize;
   if (!checkPlacement(row, col, wCols, wRows)) {
@@ -172,5 +175,19 @@ function onCellClick(row, col) {
 
   placeWidget(row, col, wCols, wRows, state.placementImage);
   exitPlacementMode();
-  showToast('Widget placed!');
+  showToast(type === 'ledger' ? '가계부가 추가되었습니다!' : 'Widget placed!');
+
+  // Persist widget layout immediately so ledger widgetId survives refresh
+  if (state.currentDiary) {
+    state.currentDiary.widgets = state.widgets.map((w) => ({
+      id: w.id,
+      type: w.type || 'gallery',
+      row: w.row,
+      col: w.col,
+      cols: w.cols,
+      rows: w.rows,
+      imageData: w.type === 'ledger' ? null : w.imageData,
+    }));
+    saveEntries();
+  }
 }
